@@ -211,7 +211,6 @@ class AVLTree(object):
                 bf = self._get_balance_factor(curr)
                 if abs(bf) > 1:
                     self._rebalance(curr)
-                    curr = curr.parent  # we rebalanced and therefore the node went 1 step down, and the parent is balanced
                 curr = curr.parent
 
     """returns a list representing dictionary 
