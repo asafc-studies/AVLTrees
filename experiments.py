@@ -6,6 +6,7 @@ import matplotlib.pyplot as plt
 from AVLTree import AVLTree
 
 sys.setrecursionlimit(400000)
+sys.stdout.reconfigure(encoding='utf-8')
 
 
 def run_experiment(is_avl, keys_to_insert):
@@ -78,8 +79,8 @@ def plot_results(exp1_data, exp2_data, exp3_data, exp4_data):
 
     plt.tight_layout()
     plt.savefig("experiment_results.png", dpi=150)
+    plt.close('all')
     print("\nGraph saved to experiment_results.png")
-    plt.show()
 
 
 def load_csv(filename):
