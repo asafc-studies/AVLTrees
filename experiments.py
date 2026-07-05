@@ -2,8 +2,9 @@ import time
 import random
 import sys
 import csv
+import math
 import matplotlib.pyplot as plt
-from AVLTree import AVLTree
+from AVLTree import AVLTree, AVLNode
 
 sys.setrecursionlimit(400000)
 sys.stdout.reconfigure(encoding='utf-8')
@@ -192,43 +193,123 @@ def run_all_experiments(resume=False):
     plot_results(exp1_data, exp2_data, exp3_data, exp4_data)
 
 
-def experiment_5_deletions():
-    """מוכיח שעלות שינויי הגובה בהכנסה מפסיקה להיות O(1) כשיש מחיקות"""
-    print("\n### שאלה 5 - ניסוי מחיקות והכנסות")
-    tree = AVLTree(True)
-    # נבנה עץ בינארי שלם וחוקי
-    n = 1023  # עץ בעומק 9
-    for i in range(1, n + 1):
-        tree.insert(i, "")
+def _fib_tree_size(h):
+    """Node count of the minimal-node (Fibonacci) AVL tree of height h."""
+    if h == -1:
+        return 0
+    if h == 0:
+        return 1
+    size_prev, size_prev2 = 1, 0  # size(0), size(-1)
+    for _ in range(1, h + 1):
+        size_prev, size_prev2 = size_prev + size_prev2 + 1, size_prev
+    return size_prev
 
-    print(f"Initial tree built with {n} nodes.")
-    total_height_changes_in_inserts = 0
-    k = 1000  # נבצע 1000 זוגות של מחיקה והכנסה מחדש
 
-    for _ in range(k):
-        # מוחקים את העלה הכי ימני
-        max_node = tree.get_root()
-        while max_node.right.is_real_node():
-            max_node = max_node.right
-        tree.delete(max_node)
+def _build_fibonacci_subtree(tree, h, keys):
+    """Recursively builds a minimal-node AVL tree of height h: left subtree has
+    height h-1, right subtree has height h-2, so every node has balance factor +1."""
+    if h == -1:
+        return tree.virtual
+    if h == 0:
+        node = AVLNode(keys.pop(0), "")
+        node.left = tree.virtual
+        node.right = tree.virtual
+        node.height = 0
+        return node
 
-        # מכניסים אותו בחזרה וסופרים רק את שינויי הגובה של ההכנסה!
-        _, _, _, hc = tree.insert(max_node.key, "")
-        print(f"Height changes in this insert: {hc}")
-        total_height_changes_in_inserts += hc
+    left = _build_fibonacci_subtree(tree, h - 1, keys)
+    node = AVLNode(keys.pop(0), "")
+    right = _build_fibonacci_subtree(tree, h - 2, keys)
 
-    print(
-        f"Total height changes in inserts after {k} alternating deletes and inserts: {total_height_changes_in_inserts}"
-    )
-    avg_hc_per_insert = total_height_changes_in_inserts / k
-    print(f"After alternating {k} deletes and inserts:")
-    print(f"Average height changes PER INSERT: {avg_hc_per_insert}")
-    print(
-        "Conclusion: The amortized cost of balancing (height changes) during insert is NO LONGER O(1)."
-    )
+    node.left, node.right = left, right
+    if left.is_real_node():
+        left.parent = node
+    if right.is_real_node():
+        right.parent = node
+    node.height = max(left.height, right.height) + 1
+    return node
 
+
+def build_fibonacci_tree(h):
+    """Builds the worst-case-shaped (Fibonacci) AVL tree of height h, keys 1..size in-order."""
+    tree = AVLTree(is_avl=True)
+    n = _fib_tree_size(h)
+    keys = list(range(1, n + 1))
+    tree.root = _build_fibonacci_subtree(tree, h, keys)
+    tree.tree_size = n
+    return tree
+
+
+def _find_critical_leaf(root):
+    """Descends into the shorter subtree at every level, landing on the leaf whose
+    deletion propagates an imbalance all the way up to the root."""
+    node = root
+    while node.is_real_node():
+        if node.right.is_real_node():
+            node = node.right
+        elif node.left.is_real_node():
+            node = node.left
+        else:
+            return node
+    return None
+
+
+def experiment_5_fibonacci(heights=(5, 7, 9, 11, 13, 15, 17, 19), cycles=1000):
+    """For Fibonacci AVL trees of increasing size, repeatedly deletes and reinserts
+    the critical leaf and reports the average insertion climb steps per size."""
+    results = []
+    for h in heights:
+        tree = build_fibonacci_tree(h)
+        height = tree.get_height()
+        n = tree.size()
+        critical_key = _find_critical_leaf(tree.root).key
+
+        total_steps = 0
+        for _ in range(cycles):
+            node, _ = tree.search(critical_key)
+            tree.delete(node)
+            tree.insert(critical_key, "")
+            total_steps += tree.last_rebalance_steps
+
+        results.append({
+            "n": n,
+            "log2_n": math.log2(n),
+            "height": height,
+            "avg_steps": total_steps / cycles,
+        })
+
+    print("\n| n (tree size) | log2(n) | height | avg steps per insertion |")
+    print("| :--- | :--- | :--- | :--- |")
+    for row in results:
+        print(f"| {row['n']} | {row['log2_n']:.2f} | {row['height']} | {row['avg_steps']:.2f} |")
+
+    with open("exp5_fibonacci.csv", "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=["n", "log2_n", "height", "avg_steps"])
+        writer.writeheader()
+        writer.writerows(results)
+    print("\nResults saved to exp5_fibonacci.csv")
+
+    ns = [row["n"] for row in results]
+    avg_steps_y = [row["avg_steps"] for row in results]
+    heights_y = [row["height"] for row in results]
+
+    plt.figure(figsize=(8, 5))
+    plt.plot(ns, avg_steps_y, marker="o", label="avg insertion climb steps")
+    plt.plot(ns, heights_y, marker="x", linestyle="--", label="tree height")
+    plt.xscale("log")
+    plt.xlabel("n (tree size, log scale)")
+    plt.ylabel("steps")
+    plt.title("Experiment 5: Fibonacci tree delete-reinsert attack")
+    plt.legend()
+    plt.grid(True)
+    plt.tight_layout()
+    plt.savefig("experiment5_results.png", dpi=150)
+    plt.close("all")
+    print("Graph saved to experiment5_results.png")
+
+    return results
 
 if __name__ == "__main__":
     # Set resume=True to continue from saved CSVs, resume=False to start fresh
-    run_all_experiments(resume=False)
-    # experiment_5_deletions()
+    # run _all_experiments(resume=True)
+    experiment_5_fibonacci()

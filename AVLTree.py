@@ -1,9 +1,17 @@
-# id1: 209276344
-# name1: Asaf Chasid
-# username1: asafchasid
-# id2: -
-# name2: -
-# username2: -
+# id1: 325115079
+# name1: Maya Carmon
+# username1: mayacarmon
+# id2: 209276344
+# name2: Asaf Chasid
+# username2: asafchasid
+
+
+def track_rebalance_steps(method):
+    def wrapper(self, *args, **kwargs):
+        self.last_rebalance_steps = 0
+        return method(self, *args, **kwargs)
+
+    return wrapper
 
 
 """A class representing a node in an AVL tree"""
@@ -58,6 +66,7 @@ class AVLTree(object):
 
         self.root = self.virtual
         self.tree_size = 0
+        self.last_rebalance_steps = 0
 
     """searches for a node in the dictionary corresponding to the key
 
@@ -97,6 +106,7 @@ class AVLTree(object):
     @returns: a 4-tuple (x, search_time, rotations, height_changes), where x is the new node
     """
 
+    @track_rebalance_steps
     def insert(self, key, val):
         new_node = AVLNode(key, val)
         new_node.height = 0
@@ -136,6 +146,7 @@ class AVLTree(object):
         if self.is_avl:
             curr = parent
             while curr is not None and curr.is_real_node():
+                self.last_rebalance_steps += 1
                 old_height = curr.height
                 self._update_height(curr)
                 bf = self._get_balance_factor(curr)
@@ -285,13 +296,13 @@ class AVLTree(object):
         if node_to_replace.parent is None:
             self.root = new_node
         elif (
-            node_to_replace == node_to_replace.parent.left
+                node_to_replace == node_to_replace.parent.left
         ):  # The old node was the left node of the parent
             node_to_replace.parent.left = new_node
         else:
             node_to_replace.parent.right = new_node
         if (
-            new_node is not None and new_node.is_real_node()
+                new_node is not None and new_node.is_real_node()
         ):  # Set the parent to the new node
             new_node.parent = node_to_replace.parent
 
